@@ -92,7 +92,11 @@ class AsyncClient;
 class AsyncServer;
 class ACErrorTracker;
 
-#define ASYNC_MAX_ACK_TIME        5000
+#ifndef CONFIG_ASYNC_TCP_MAX_ACK_TIME
+  #define CONFIG_ASYNC_TCP_MAX_ACK_TIME   5000
+#endif
+
+#define ASYNC_MAX_ACK_TIME        CONFIG_ASYNC_TCP_MAX_ACK_TIME
 
 //will allocate new buffer to hold the data while sending (else will hold reference to the data given)
 #define ASYNC_WRITE_FLAG_COPY     0x01 
@@ -306,9 +310,9 @@ class AsyncClient
       AsyncClient & operator=(const AsyncClient &other);
       AsyncClient & operator+=(const AsyncClient &other);
 
-      bool operator==(const AsyncClient &other);
+      bool operator==(const AsyncClient &other) const;
 
-      bool operator!=(const AsyncClient &other) 
+      bool operator!=(const AsyncClient &other) const
       {
         return !(*this == other);
       }
@@ -320,14 +324,36 @@ class AsyncClient
       bool connect(IPAddress ip, uint16_t port);
       bool connect(const char* host, uint16_t port);
 #endif
+      /**
+       * @brief close connection
+       *
+       * @param now - if true, close immediately; if false, close after pending data is sent
+       */
       void close(bool now = false);
       void stop();
       void abort();
       bool free();
 
-      bool    canSend();//ack is not pending
-      size_t  space();
+      bool    canSend() const;//ack is not pending
+      size_t  space() const;
+
+      /**
+       * @brief add data to be sent (but do not send yet)
+       * @note add() calls lwip's tcp_write()
+       *
+       * @param data
+       * @param size
+       * @param apiflags - ASYNC_WRITE_FLAG_COPY and/or ASYNC_WRITE_FLAG_MORE
+       * @return size_t amount of data that has been copied
+       */
       size_t  add(const char* data, size_t size, uint8_t apiflags=0);//add for sending
+
+      /**
+       * @brief send data previously add()'ed
+       *
+       * @return true on success
+       * @return false on error
+       */
       bool    send();//send all data added with the method above
       size_t  ack(size_t len); //ack data that you have not acked using the method below
       void    ackLater(){ _ack_pcb = false; } //will not ack the current packet. Call from onData
@@ -343,39 +369,50 @@ class AsyncClient
 
       size_t write(const char* data);
       
+      /**
+       * @brief add and enqueue data for sending
+       * @note it is same as add() + send()
+       * @note only make sense when canSend() == true
+       *
+       * @param data
+       * @param size
+       * @param apiflags
+       * @return size_t
+       */
       //only when canSend() == true
       size_t write(const char* data, size_t size, uint8_t apiflags=0); 
 
-      uint8_t state();
-      bool    connecting();
-      bool    connected();
-      bool    disconnecting();
-      bool    disconnected();
+      uint8_t state() const;
+      bool    connecting() const;
+      bool    connected() const;
+      bool    disconnecting() const;
+      bool    disconnected() const;
       
       //disconnected or disconnecting
-      bool    freeable();
+      bool    freeable() const;
 
-      uint16_t  getMss();
-      uint32_t  getRxTimeout();
+      uint16_t  getMss() const;
+      uint32_t  getRxTimeout() const;
       
       //no RX data timeout for the connection in seconds
       void      setRxTimeout(uint32_t timeout);
       
-      uint32_t  getAckTimeout();
+      uint32_t  getAckTimeout() const;
       
       //no ACK timeout for the last sent packet in milliseconds
       void      setAckTimeout(uint32_t timeout);
       void      setNoDelay(bool nodelay);
-      bool      getNoDelay();
-      uint32_t  getRemoteAddress();
-      uint16_t  getRemotePort();
-      uint32_t  getLocalAddress();
-      uint16_t  getLocalPort();
+      bool      getNoDelay() const;
+      void      setKeepAlive(uint32_t ms, uint8_t cnt);
+      uint32_t  getRemoteAddress() const;
+      uint16_t  getRemotePort() const;
+      uint32_t  getLocalAddress() const;
+      uint16_t  getLocalPort() const;
 
-      IPAddress remoteIP();
-      uint16_t  remotePort();
-      IPAddress localIP();
-      uint16_t  localPort();
+      IPAddress remoteIP() const;
+      uint16_t  remotePort() const;
+      IPAddress localIP() const;
+      uint16_t  localPort() const;
 
       void onConnect(AcConnectHandler cb, void* arg = 0);     //on successful connect
       void onDisconnect(AcConnectHandler cb, void* arg = 0);  //disconnected
@@ -387,10 +424,12 @@ class AsyncClient
       void onPoll(AcConnectHandler cb, void* arg = 0);        //every 125ms when connected
       void ackPacket(struct pbuf * pb);
 
-      const char * errorToString(err_t error);
-      const char * stateToString();
+      static const char * errorToString(err_t error);
+      const char * stateToString() const;
 
       void _recv(std::shared_ptr<ACErrorTracker>& closeAbort, tcp_pcb* pcb, pbuf* pb, err_t err);
+      
+      tcp_pcb* pcb() { return _pcb; }
       
       err_t getCloseError() const 
       { 
@@ -444,8 +483,8 @@ class AsyncServer
     void begin();
     void end();
     void setNoDelay(bool nodelay);
-    bool getNoDelay();
-    uint8_t status();
+    bool getNoDelay() const;
+    uint8_t status() const;
     
 #ifdef DEBUG_MORE
   int getEventCount(size_t ee) const 

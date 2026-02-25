@@ -152,7 +152,7 @@ void ACErrorTracker::setCloseError(err_t e)
 {
   if (e != ERR_OK)
   {
-    ATCP_LOGINFO3("setCloseError() to:", _client->errorToString(e), "=>", e);
+    ATCP_LOGINFO3("setCloseError() to:", AsyncClient::errorToString(e), "=>", e);
   }
 
   if (_errored == EE_OK)
@@ -465,7 +465,7 @@ AsyncClient& AsyncClient::operator=(const AsyncClient& other)
 
 /////////////////////////////////////////////////
 
-bool AsyncClient::operator==(const AsyncClient &other)
+bool AsyncClient::operator==(const AsyncClient &other) const
 {
   return (_pcb != NULL && other._pcb != NULL && (_pcb->remote_ip.addr == other._pcb->remote_ip.addr) &&
           (_pcb->remote_port == other._pcb->remote_port));
@@ -1197,14 +1197,14 @@ void AsyncClient::setRxTimeout(uint32_t timeout)
 
 /////////////////////////////////////////////////
 
-uint32_t AsyncClient::getRxTimeout()
+uint32_t AsyncClient::getRxTimeout() const
 {
   return _rx_since_timeout;
 }
 
 /////////////////////////////////////////////////
 
-uint32_t AsyncClient::getAckTimeout()
+uint32_t AsyncClient::getAckTimeout() const
 {
   return _ack_timeout;
 }
@@ -1231,7 +1231,7 @@ void AsyncClient::setNoDelay(bool nodelay)
 
 /////////////////////////////////////////////////
 
-bool AsyncClient::getNoDelay()
+bool AsyncClient::getNoDelay() const
 {
   if (!_pcb)
     return false;
@@ -1241,7 +1241,25 @@ bool AsyncClient::getNoDelay()
 
 /////////////////////////////////////////////////
 
-uint16_t AsyncClient::getMss()
+void AsyncClient::setKeepAlive(uint32_t ms, uint8_t cnt)
+{
+  if (!_pcb)
+    return;
+
+#if LWIP_TCP_KEEPALIVE
+  ip_set_option(_pcb, SOF_KEEPALIVE);
+  _pcb->keep_idle = ms;
+  _pcb->keep_intvl = ms;
+  _pcb->keep_cnt = cnt;
+#else
+  (void)ms;
+  (void)cnt;
+#endif
+}
+
+/////////////////////////////////////////////////
+
+uint16_t AsyncClient::getMss() const
 {
   if (_pcb)
     return tcp_mss(_pcb);
@@ -1251,7 +1269,7 @@ uint16_t AsyncClient::getMss()
 
 /////////////////////////////////////////////////
 
-uint32_t AsyncClient::getRemoteAddress()
+uint32_t AsyncClient::getRemoteAddress() const
 {
   if (!_pcb)
     return 0;
@@ -1261,7 +1279,7 @@ uint32_t AsyncClient::getRemoteAddress()
 
 /////////////////////////////////////////////////
 
-uint16_t AsyncClient::getRemotePort()
+uint16_t AsyncClient::getRemotePort() const
 {
   if (!_pcb)
     return 0;
@@ -1271,7 +1289,7 @@ uint16_t AsyncClient::getRemotePort()
 
 /////////////////////////////////////////////////
 
-uint32_t AsyncClient::getLocalAddress()
+uint32_t AsyncClient::getLocalAddress() const
 {
   if (!_pcb)
     return 0;
@@ -1281,7 +1299,7 @@ uint32_t AsyncClient::getLocalAddress()
 
 /////////////////////////////////////////////////
 
-uint16_t AsyncClient::getLocalPort()
+uint16_t AsyncClient::getLocalPort() const
 {
   if (!_pcb)
     return 0;
@@ -1291,28 +1309,28 @@ uint16_t AsyncClient::getLocalPort()
 
 /////////////////////////////////////////////////
 
-IPAddress AsyncClient::remoteIP()
+IPAddress AsyncClient::remoteIP() const
 {
   return IPAddress(getRemoteAddress());
 }
 
 /////////////////////////////////////////////////
 
-uint16_t AsyncClient::remotePort()
+uint16_t AsyncClient::remotePort() const
 {
   return getRemotePort();
 }
 
 /////////////////////////////////////////////////
 
-IPAddress AsyncClient::localIP()
+IPAddress AsyncClient::localIP() const
 {
   return IPAddress(getLocalAddress());
 }
 
 /////////////////////////////////////////////////
 
-uint16_t AsyncClient::localPort()
+uint16_t AsyncClient::localPort() const
 {
   return getLocalPort();
 }
@@ -1333,7 +1351,7 @@ SSL * AsyncClient::getSSL()
 
 /////////////////////////////////////////////////
 
-uint8_t AsyncClient::state()
+uint8_t AsyncClient::state() const
 {
   if (!_pcb)
     return 0;
@@ -1343,7 +1361,7 @@ uint8_t AsyncClient::state()
 
 /////////////////////////////////////////////////
 
-bool AsyncClient::connected()
+bool AsyncClient::connected() const
 {
   if (!_pcb)
   {
@@ -1361,7 +1379,7 @@ bool AsyncClient::connected()
 
 /////////////////////////////////////////////////
 
-bool AsyncClient::connecting()
+bool AsyncClient::connecting() const
 {
   if (!_pcb)
   {
@@ -1375,7 +1393,7 @@ bool AsyncClient::connecting()
 
 /////////////////////////////////////////////////
 
-bool AsyncClient::disconnecting()
+bool AsyncClient::disconnecting() const
 {
   if (!_pcb)
   {
@@ -1389,7 +1407,7 @@ bool AsyncClient::disconnecting()
 
 /////////////////////////////////////////////////
 
-bool AsyncClient::disconnected()
+bool AsyncClient::disconnected() const
 {
   if (!_pcb)
   {
@@ -1403,7 +1421,7 @@ bool AsyncClient::disconnected()
 
 /////////////////////////////////////////////////
 
-bool AsyncClient::freeable()
+bool AsyncClient::freeable() const
 {
   if (!_pcb)
   {
@@ -1417,7 +1435,7 @@ bool AsyncClient::freeable()
 
 /////////////////////////////////////////////////
 
-bool AsyncClient::canSend()
+bool AsyncClient::canSend() const
 {
   if (_pcb_busy)
   {
@@ -1500,7 +1518,7 @@ void AsyncClient::onPoll(AcConnectHandler cb, void* arg)
 
 /////////////////////////////////////////////////
 
-size_t AsyncClient::space()
+size_t AsyncClient::space() const
 {
 #if ASYNC_TCP_SSL_ENABLED
 
@@ -1633,7 +1651,7 @@ const char * AsyncClient::errorToString(err_t error)
 
 /////////////////////////////////////////////////
 
-const char * AsyncClient::stateToString()
+const char * AsyncClient::stateToString() const
 {
   switch (state())
   {
@@ -1882,14 +1900,14 @@ void AsyncServer::setNoDelay(bool nodelay)
 
 /////////////////////////////////////////////////
 
-bool AsyncServer::getNoDelay()
+bool AsyncServer::getNoDelay() const
 {
   return _noDelay;
 }
 
 /////////////////////////////////////////////////
 
-uint8_t AsyncServer::status()
+uint8_t AsyncServer::status() const
 {
   if (!_pcb)
     return 0;
